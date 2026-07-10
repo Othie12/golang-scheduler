@@ -24,8 +24,8 @@ func init() {
 }
 
 type SMSCfg struct {
-	ApiKey string `env:"SMS_API_KEY"`
-	// SenderId string `env:"SMS_SENDER_ID"`
+	ApiKey   string `env:"SMS_API_KEY"`
+	SenderId string `env:"SMS_SENDER_ID"`
 	Username string `env:"SMS_USERNAME"`
 	URL      string `env:"SMS_URL"`
 }

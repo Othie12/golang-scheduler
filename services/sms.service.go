@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
 	"strings"
 	"time"
@@ -28,7 +29,7 @@ type SMSService struct {
 func NewSMSService() *SMSService {
 	return &SMSService{
 		Username: config.SMSConfig.Username,
-		SenderId: "Sandbox",
+		SenderId: config.SMSConfig.SenderId,
 		ApiKey:   config.SMSConfig.ApiKey,
 		Url:      config.SMSConfig.URL,
 		msgRepo:  messenger.NewRepo(),
@@ -56,30 +57,41 @@ type SMSResponse struct {
 	SMSMessageData SMSMessageData `json:"SMSMessageData"`
 }
 
-func (s *SMSService) SendSMS(ctx context.Context, msg string, numbers ...string) error {
+func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) error {
 
-	if len(numbers) == 0 {
-		return fmt.Errorf("number to be sent to is empty")
+	if len(number) < 10 {
+		return fmt.Errorf("Number must be atleast 10 digits")
 	}
+
+	if strings.HasPrefix(number, "07") {
+		number = "+256" + number[1:]
+	}
+
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+
+	w.WriteField("username", s.Username)
+	w.WriteField("to", number)
+	w.WriteField("message", msg)
+	w.Close()
 
 	// 1. Create request payload
-	jsonData, err := json.Marshal(
-		map[string]interface{}{
-			"username":     s.Username,
-			"message":      msg,
-			"senderId":     s.SenderId,
-			"phoneNumbers": numbers,
-		})
+	// jsonData, err := json.Marshal(
+	// 	map[string]interface{}{
+	// 		"username": s.Username,
+	// 		"message":  msg,
+	// 		// "senderId":     s.SenderId,
+	// 		"phoneNumbers": numbers,
+	// 	})
 
-	if err != nil {
-		return err
-	}
+	// if err != nil {
+	// 	return err
+	// }
 
-	// log.Printf("sending: %s: = %s\n", s.Url, string(jsonData))
 	log.Printf(
 		"Sending SMS %s to %s\n",
 		msg,
-		strings.Join(numbers, " "),
+		number,
 	)
 
 	// 2. Create request and set headers
@@ -87,13 +99,14 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, numbers ...string)
 		ctx,
 		"POST",
 		s.Url,
-		bytes.NewBuffer(jsonData),
+		&b,
 	)
 	if err != nil {
 		return err
 	}
 
-	req.Header.Set("Content-Type", "application/json")
+	// req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", w.FormDataContentType())
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("apiKey", s.ApiKey)
 
@@ -111,7 +124,7 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, numbers ...string)
 			return fmt.Errorf("reading response not ok body returned ERR: %s\n", err.Error())
 		}
 
-		return fmt.Errorf("sms to %s failed with status code: %d\n%s\n\n", strings.Join(numbers, " "), resp.StatusCode, string(body))
+		return fmt.Errorf("sms to %s failed with status code: %d\n%s\n\n", number, resp.StatusCode, string(body))
 	}
 
 	// Read everything into memory
@@ -128,7 +141,7 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, numbers ...string)
 	err = json.Unmarshal(bodyBytes, &smsresp)
 	if err != nil {
 		return fmt.Errorf("unmashalling json result of sms '%s' to '%s' returned error %s\n",
-			msg, strings.Join(numbers, " "), err.Error())
+			msg, number, err.Error())
 	}
 
 	smsStatusCodeText := map[int]string{
@@ -167,13 +180,13 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, numbers ...string)
 			if err := s.msgRepo.SaveSendMsgResult(tosave); err != nil {
 				log.Println("Error saving send message result to db: ", err)
 				return fmt.Errorf("saving result of sms '%s' to '%s' returned error %s\n",
-					msg, strings.Join(numbers, " "), err.Error())
+					msg, number, err.Error())
 			}
 
 			if rec.StatusCode == 100 || rec.StatusCode == 101 || rec.StatusCode == 102 {
 				if err := s.msgRepo.UpdateNuFlag(); err != nil {
 					return fmt.Errorf("updating `NU_FLAG` of sms '%s' to '%s' returned error %s\n",
-						msg, strings.Join(numbers, " "), err.Error())
+						msg, number, err.Error())
 				}
 			}
 		}

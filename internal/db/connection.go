@@ -1,22 +1,19 @@
 package db
 
 import (
-	"fmt"
 	"log"
 
-	"gorm.io/driver/mysql"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
-	"scoul.com/scoul-scheduler/config"
 )
 
 var RemoteDB *gorm.DB
 var LocalSQLiteDB *gorm.DB
 
 func init() {
-	if err := connect(); err != nil {
-		panic("Failed to connect to remote oracle database: " + err.Error())
-	}
+	// if err := connect(); err != nil {
+	// 	panic("Failed to connect to remote oracle database: " + err.Error())
+	// }
 
 	if err := connectToLocal(); err != nil {
 		log.Fatal("failed to connect to local sqlite database:", err)
@@ -28,31 +25,32 @@ func init() {
 }
 
 func connectToLocal() error {
-	var err error
-
-	LocalSQLiteDB, err = gorm.Open(sqlite.Open("scoul-sms-scheduler.db"), &gorm.Config{})
+	conn, err := gorm.Open(sqlite.Open("scoul-sms-scheduler.db"), &gorm.Config{})
 	if err != nil {
 		return err
 	}
 
+	LocalSQLiteDB = conn
 	log.Println("SQLite connected")
+	RemoteDB = conn
+	log.Println("Remote oracle connected")
 	return nil
 }
 
 // connect to oracle db that has the messages to send
-func connect() error {
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		config.DBConfig.Username, config.DBConfig.Password, config.DBConfig.Host,
-		config.DBConfig.Port, config.DBConfig.Name)
+// func connect() error {
+// 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+// 		config.DBConfig.Username, config.DBConfig.Password, config.DBConfig.Host,
+// 		config.DBConfig.Port, config.DBConfig.Name)
 
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+// 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 
-	if err != nil {
-		return err
-	}
-	RemoteDB = db
-	return nil
-}
+// 	if err != nil {
+// 		return err
+// 	}
+// 	RemoteDB = db
+// 	return nil
+// }
 
 type SentMSGResult struct {
 	StatusCode        int
