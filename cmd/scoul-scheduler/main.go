@@ -27,9 +27,9 @@ func main() {
 	jm := jobs.NewJobManager(ctx)
 
 	messengerRepo := messenger.NewRepo()
-	if err := messengerRepo.SeedForTest(); err != nil {
-		log.Fatalf("failed to seed database for testing: %v", err)
-	}
+	// if err := messengerRepo.SeedForTest(); err != nil {
+	// 	log.Fatalf("failed to seed database for testing: %v", err)
+	// }
 
 	jm.RegisterJob(jobs.SMSJob{
 		MessengerRepo: messengerRepo,

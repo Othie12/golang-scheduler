@@ -20,7 +20,7 @@ func init() {
 	} else {
 		fmt.Println("DB-Config loaded succesfuly.")
 	}
-	fmt.Printf("%v", DBConfig)
+	// fmt.Printf("%v", DBConfig)
 }
 
 type DBCfg struct {

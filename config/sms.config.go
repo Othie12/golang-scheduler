@@ -20,7 +20,7 @@ func init() {
 	} else {
 		log.Println("sms-Config loaded succesfuly.")
 	}
-	log.Printf("%v", SMSConfig)
+	// log.Printf("%v", SMSConfig)
 }
 
 type SMSCfg struct {

@@ -18,7 +18,7 @@ func (s SMSJob) Name() string {
 }
 
 func (s SMSJob) Schedule() string {
-	return "@every 10s"
+	return "@every 30s"
 }
 
 func (s SMSJob) Run(ctx context.Context) error {

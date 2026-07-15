@@ -58,7 +58,6 @@ type SMSResponse struct {
 }
 
 func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) error {
-
 	if len(number) < 10 {
 		return fmt.Errorf("Number must be atleast 10 digits")
 	}
@@ -67,26 +66,37 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 		number = "+256" + number[1:]
 	}
 
+	isLegacy := strings.HasSuffix(s.Url, "/messaging")
+
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
 
 	w.WriteField("username", s.Username)
+	// if s.SenderId != "" {
+	// 	w.WriteField("senderId", s.SenderId)
+	// }
 	w.WriteField("to", number)
 	w.WriteField("message", msg)
 	w.Close()
 
-	// 1. Create request payload
-	// jsonData, err := json.Marshal(
-	// 	map[string]interface{}{
-	// 		"username": s.Username,
-	// 		"message":  msg,
-	// 		// "senderId":     s.SenderId,
-	// 		"phoneNumbers": numbers,
-	// 	})
+	payload := &b
 
-	// if err != nil {
-	// 	return err
-	// }
+	if !isLegacy {
+		// 1. Create request payload
+		jsonData, err := json.Marshal(
+			map[string]interface{}{
+				"username":     s.Username,
+				"message":      msg,
+				"senderId":     s.SenderId,
+				"phoneNumbers": []string{number},
+			})
+
+		if err != nil {
+			return err
+		}
+
+		payload = bytes.NewBuffer(jsonData)
+	}
 
 	log.Printf(
 		"Sending SMS %s to %s\n",
@@ -99,14 +109,17 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 		ctx,
 		"POST",
 		s.Url,
-		&b,
+		payload,
 	)
 	if err != nil {
 		return err
 	}
 
-	// req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Content-Type", w.FormDataContentType())
+	if isLegacy {
+		req.Header.Set("Content-Type", w.FormDataContentType())
+	} else {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("apiKey", s.ApiKey)
 
