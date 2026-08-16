@@ -57,13 +57,19 @@ type SMSResponse struct {
 	SMSMessageData SMSMessageData `json:"SMSMessageData"`
 }
 
-func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) error {
-	if len(number) < 10 {
-		return fmt.Errorf("Number must be atleast 10 digits")
+func (s *SMSService) SendSMS(ctx context.Context, msg string, numbers ...string) error {
+	if len(numbers) == 0 {
+		return fmt.Errorf("no mobile number provided")
 	}
 
-	if strings.HasPrefix(number, "07") {
-		number = "+256" + number[1:]
+	for index, number := range numbers {
+		// if len(number) < 10 {
+		// 	return fmt.Errorf("Number  must be atleast 10 digits")
+		// }
+
+		if strings.HasPrefix(number, "07") {
+			numbers[index] = "+256" + number[1:]
+		}
 	}
 
 	isLegacy := strings.HasSuffix(s.Url, "/messaging")
@@ -75,7 +81,7 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 	// if s.SenderId != "" {
 	// 	w.WriteField("senderId", s.SenderId)
 	// }
-	w.WriteField("to", number)
+	w.WriteField("to", strings.Join(numbers, ", "))
 	w.WriteField("message", msg)
 	w.Close()
 
@@ -88,7 +94,7 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 				"username":     s.Username,
 				"message":      msg,
 				"senderId":     s.SenderId,
-				"phoneNumbers": []string{number},
+				"phoneNumbers": numbers,
 			})
 
 		if err != nil {
@@ -101,7 +107,7 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 	log.Printf(
 		"Sending SMS %s to %s\n",
 		msg,
-		number,
+		strings.Join(numbers, ", "),
 	)
 
 	// 2. Create request and set headers
@@ -137,7 +143,7 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 			return fmt.Errorf("reading response not ok body returned ERR: %s\n", err.Error())
 		}
 
-		return fmt.Errorf("sms to %s failed with status code: %d\n%s\n\n", number, resp.StatusCode, string(body))
+		return fmt.Errorf("sms to %s failed with status code: %d\n%s\n\n", strings.Join(numbers, ", "), resp.StatusCode, string(body))
 	}
 
 	// Read everything into memory
@@ -154,7 +160,7 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 	err = json.Unmarshal(bodyBytes, &smsresp)
 	if err != nil {
 		return fmt.Errorf("unmashalling json result of sms '%s' to '%s' returned error %s\n",
-			msg, number, err.Error())
+			msg, strings.Join(numbers, ", "), err.Error())
 	}
 
 	smsStatusCodeText := map[int]string{
@@ -193,13 +199,13 @@ func (s *SMSService) SendSMS(ctx context.Context, msg string, number string) err
 			if err := s.msgRepo.SaveSendMsgResult(tosave); err != nil {
 				log.Println("Error saving send message result to db: ", err)
 				return fmt.Errorf("saving result of sms '%s' to '%s' returned error %s\n",
-					msg, number, err.Error())
+					msg, strings.Join(numbers, ", "), err.Error())
 			}
 
 			if rec.StatusCode == 100 || rec.StatusCode == 101 || rec.StatusCode == 102 {
 				if err := s.msgRepo.UpdateNuFlag(); err != nil {
 					return fmt.Errorf("updating `NU_FLAG` of sms '%s' to '%s' returned error %s\n",
-						msg, number, err.Error())
+						msg, strings.Join(numbers, ", "), err.Error())
 				}
 			}
 		}

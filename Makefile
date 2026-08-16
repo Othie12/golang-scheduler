@@ -1,5 +1,6 @@
 # Define variables
 APP_NAME = scoul-scheduler
+HTTP_NAME = http
 GO_FILES = $(shell find . -name '*.go')
 GO_MOD_FILES = go.mod go.sum
 
@@ -7,11 +8,23 @@ GO_MOD_FILES = go.mod go.sum
 .PHONY: all
 all: build
 
+# Build the main application's http listener
+.PHONY: build-http
+build-http:
+	@echo "Building the main application's http listener..."
+	@go build -o bin/$(HTTP_NAME) cmd/$(HTTP_NAME)/main.go
+
 # Build the main application
 .PHONY: build
 build:
 	@echo "Building the main application..."
 	@go build -o bin/$(APP_NAME) cmd/$(APP_NAME)/main.go
+
+# Run the main application
+.PHONY: run
+run-http: build-http
+	@echo "Running the main application's http listener..."
+	@bin/$(HTTP_NAME)
 
 # Run the main application
 .PHONY: run
@@ -62,7 +75,9 @@ help:
 	@echo "Makefile commands:"
 	@echo "  all          	- Build the main application"
 	@echo "  build        	- Build the main application"
+	@echo "  build-http        	- Build the main application's http listener"
 	@echo "  run          	- Run the main application"
+	@echo "  run-http          	- Run the main application's http listener"
 	@echo "  test         	- Run tests"
 	@echo "  fmt          	- Format the code"
 	@echo "  lint         	- Lint the code"
